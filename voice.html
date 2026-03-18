@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>🐾 MasterClaw Voice</title>
+    <style>
+        body {
+            background: #0a0a0f;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .mic-btn {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #ff4757, #e94560);
+            border: none;
+            font-size: 48px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 0 30px rgba(255, 71, 87, 0.5);
+        }
+        .mic-btn:hover { transform: scale(1.1); }
+        .mic-btn.listening {
+            background: linear-gradient(135deg, #2ed573, #3fb950);
+            box-shadow: 0 0 50px rgba(46, 213, 115, 0.7);
+            animation: pulse 1s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        .status {
+            margin-top: 30px;
+            font-size: 18px;
+            color: #888;
+        }
+        .transcript {
+            margin-top: 20px;
+            padding: 20px;
+            background: #12121a;
+            border-radius: 10px;
+            max-width: 600px;
+            min-height: 100px;
+            border: 1px solid #2a2a35;
+        }
+        .user { color: #58a6ff; }
+        .assistant { color: #ff4757; }
+        h1 { margin-bottom: 10px; }
+        .subtitle { color: #666; margin-bottom: 40px; }
+    </style>
+</head>
+<body>
+    <h1>🐾 MasterClaw Voice</h1>
+    <p class="subtitle">Real-time voice conversation with Holy Spirit</p>
+    
+    <button id="micBtn" class="mic-btn">🎤</button>
+    <p id="status" class="status">Click to start speaking</p>
+    
+    <div id="transcript" class="transcript">
+        <p><em>Conversation will appear here...</em></p>
+    </div>
+
+    <script>
+        const micBtn = document.getElementById('micBtn');
+        const status = document.getElementById('status');
+        const transcript = document.getElementById('transcript');
+        
+        let recognition = null;
+        let isListening = false;
+        
+        // Check for Speech Recognition support
+        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            recognition.lang = 'en-US';
+            
+            recognition.onstart = () => {
+                isListening = true;
+                micBtn.classList.add('listening');
+                status.textContent = 'Listening... speak now';
+            };
+            
+            recognition.onend = () => {
+                isListening = false;
+                micBtn.classList.remove('listening');
+                status.textContent = 'Click to speak again';
+            };
+            
+            recognition.onresult = (event) => {
+                let finalTranscript = '';
+                let interimTranscript = '';
+                
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const result = event.results[i];
+                    if (result.isFinal) {
+                        finalTranscript += result[0].transcript;
+                    } else {
+                        interimTranscript += result[0].transcript;
+                    }
+                }
+                
+                if (finalTranscript) {
+                    addMessage('You', finalTranscript, 'user');
+                    sendToOpenClaw(finalTranscript);
+                }
+            };
+            
+            recognition.onerror = (event) => {
+                console.error('Speech recognition error:', event.error);
+                status.textContent = 'Error: ' + event.error;
+            };
+        } else {
+            status.textContent = 'Speech recognition not supported in this browser';
+            micBtn.disabled = true;
+        }
+        
+        micBtn.addEventListener('click', () => {
+            if (!recognition) return;
+            
+            if (isListening) {
+                recognition.stop();
+            } else {
+                recognition.start();
+            }
+        });
+        
+        function addMessage(sender, text, className) {
+            const p = document.createElement('p');
+            p.innerHTML = `<strong class="${className}">${sender}:</strong> ${text}`;
+            transcript.appendChild(p);
+            transcript.scrollTop = transcript.scrollHeight;
+        }
+        
+        async function sendToOpenClaw(message) {
+            status.textContent = 'Processing...';
+            
+            // Try to send to OpenClaw via HTTP API
+            try {
+                const response = await fetch('http://localhost:18789/v1/chat/completions', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        model: 'kimi-coding/k2p5',
+                        messages: [{ role: 'user', content: message }],
+                        max_tokens: 500
+                    })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    const reply = data.choices[0].message.content;
+                    addMessage('🐾 MasterClaw', reply, 'assistant');
+                    speak(reply);
+                    status.textContent = 'Click to speak';
+                } else {
+                    throw new Error('API error');
+                }
+            } catch (e) {
+                // Fallback: copy to clipboard and notify
+                addMessage('🐾 MasterClaw', '(Copy this message to WhatsApp to get a response)', 'assistant');
+                status.textContent = 'Message ready - copy to WhatsApp';
+            }
+        }
+        
+        // Text-to-Speech
+        function speak(text) {
+            if ('speechSynthesis' in window) {
+                // Cancel any ongoing speech
+                window.speechSynthesis.cancel();
+                
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.rate = 1.0;
+                utterance.pitch = 1.0;
+                utterance.volume = 1.0;
+                
+                // Try to find a good voice
+                const voices = window.speechSynthesis.getVoices();
+                const preferredVoice = voices.find(v => v.name.includes('Google') || v.name.includes('Samantha'));
+                if (preferredVoice) utterance.voice = preferredVoice;
+                
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+        
+        // Load voices
+        window.speechSynthesis.getVoices();
+        window.speechSynthesis.onvoiceschanged = () => {
+            window.speechSynthesis.getVoices();
+        };
+    </script>
+</body>
+</html>

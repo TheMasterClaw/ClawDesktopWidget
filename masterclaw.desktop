@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=🐾 MasterClaw
+Comment=Floating AI Assistant for Holy Spirit
+Exec=/home/holyspirit/.openclaw/masterclaw-desktop/launch.sh
+Icon=/home/holyspirit/.openclaw/masterclaw-desktop/claw-icon.png
+Type=Application
+Terminal=false
+Categories=Utility;Accessories;
+StartupNotify=true
